@@ -513,6 +513,17 @@ static void orbital_display_draw(OrbitalUI *ui)
     }
 }
 
+/* Set by the display thread when it cannot start, so early init can stop
+ * waiting for ui.active instead of hanging forever. */
+static volatile bool orbital_display_failed;
+
+static void* orbital_display_fail(const char *what, const char *detail)
+{
+    error_report("Orbital display: %s: %s", what, detail ? detail : "");
+    orbital_display_failed = true;
+    return NULL;
+}
+
 static void* orbital_display_main(void* arg)
 {
     VulkanState* vks = &ui.vk_state;
@@ -522,14 +533,12 @@ static void* orbital_display_main(void* arg)
 
     err = SDL_InitSubSystem(SDL_INIT_VIDEO);
     if (err) {
-        printf("SDL_InitSubSystem failed: %s\n", SDL_GetError());
-        return NULL;
+        return orbital_display_fail("SDL_InitSubSystem failed", SDL_GetError());
     }
 
-    err = SDL_Vulkan_LoadLibrary("libvulkan-1.dll");
+    err = SDL_Vulkan_LoadLibrary(NULL);
     if (err) {
-        printf("SDL_Vulkan_LoadLibrary failed: %s\n", SDL_GetError());
-        return NULL;
+        return orbital_display_fail("SDL_Vulkan_LoadLibrary failed", SDL_GetError());
     }
 
     flags = 0;
@@ -539,11 +548,13 @@ static void* orbital_display_main(void* arg)
     ui.sdl_window = SDL_CreateWindow("Orbital",
         SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
         ORBITAL_WIDTH, ORBITAL_HEIGHT, flags);
+    if (!ui.sdl_window) {
+        return orbital_display_fail("SDL_CreateWindow failed", SDL_GetError());
+    }
 
     count = 0;
     if (!SDL_Vulkan_GetInstanceExtensions(ui.sdl_window, &count, NULL)) {
-        error_report("SDL_Vulkan_GetInstanceExtensions returned false");
-        return NULL;
+        return orbital_display_fail("SDL_Vulkan_GetInstanceExtensions failed", SDL_GetError());
     }
     if (count == 0) {
         error_report("SDL_Vulkan_GetInstanceExtensions failed");
@@ -554,14 +565,12 @@ static void* orbital_display_main(void* arg)
     extensionNames[count + 1] = VK_EXT_DEBUG_UTILS_EXTENSION_NAME;
     extensionNames[count + 2] = VK_EXT_DEBUG_REPORT_EXTENSION_NAME;
     if (!SDL_Vulkan_GetInstanceExtensions(ui.sdl_window, &count, &extensionNames[0])) {
-        error_report("SDL_Vulkan_GetInstanceExtensions returned false with extensions");
-        return NULL;
+        return orbital_display_fail("SDL_Vulkan_GetInstanceExtensions failed", SDL_GetError());
     }
 
     vk_init_instance(vks, count+3, extensionNames);
     if (!SDL_Vulkan_CreateSurface(ui.sdl_window, vks->instance, &vks->surface)) {
-        printf("SDL_Vulkan_CreateSurface failed: %s\n", SDL_GetError());
-        return NULL;
+        return orbital_display_fail("SDL_Vulkan_CreateSurface failed", SDL_GetError());
     }
     vk_init_device(vks);
 
@@ -717,11 +726,21 @@ static void* orbital_display_main(void* arg)
 
 static void orbital_display_early_init(DisplayOptions *o)
 {
+#ifdef _WIN32
+    /* Report failed asserts on stderr: the default modal dialog would block
+     * the failing thread while the rest of QEMU keeps waiting on it. */
+    _set_error_mode(_OUT_TO_STDERR);
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
     qemu_thread_create(&ui.sdl_thread, "sdl_thread",
         orbital_display_main, NULL, QEMU_THREAD_JOINABLE);
 
-    while (!ui.active)
+    while (!ui.active && !orbital_display_failed)
         usleep(1000);
+    if (orbital_display_failed) {
+        error_report("Orbital display could not start (see the error above)");
+        exit(1);
+    }
 }
 
 static void orbital_display_init(DisplayState *ds, DisplayOptions *o)

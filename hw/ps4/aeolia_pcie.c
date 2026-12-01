@@ -28,6 +28,7 @@
 #include "hw/sysbus.h"
 #include "hw/i386/pc.h"
 #include "ui/orbital.h"
+#include "qapi/error.h"
 
 #include "aeolia/aeolia_hpet.h"
 #include "aeolia/aeolia_msi.h"
@@ -678,6 +679,12 @@ static void aeolia_pcie_realize(PCIDevice *dev, Error **errp)
     memory_region_add_subregion(get_system_io(), 0x1330, &s->grub_channel);
 
     FILE* f = fopen("sflash/orbisys-500", "rb");
+    if (!f) {
+        error_setg_errno(errp, errno,
+            "missing decrypted PS4 kernel 'sflash/orbisys-500' "
+            "(looked in the current directory: run Orbital from its bin folder)");
+        return;
+    }
     fseek(f, 0, SEEK_END);
     s->decrypted_kernel_size = ftell(f);
     fseek(f, 0, SEEK_SET);
@@ -686,9 +693,14 @@ static void aeolia_pcie_realize(PCIDevice *dev, Error **errp)
     fclose(f);
     s->decrypted_kernel_offset = 0;
 
-    /* sflash */
-    s->sflash = fopen("sflash.bin", "r+");
-    assert(s->sflash);
+    /* sflash: binary mode, or Windows would translate CR/LF bytes */
+    s->sflash = fopen("sflash.bin", "r+b");
+    if (!s->sflash) {
+        error_setg_errno(errp, errno,
+            "missing PS4 serial flash dump 'sflash.bin' "
+            "(looked in the current directory: run Orbital from its bin folder)");
+        return;
+    }
 }
 
 static void aeolia_pcie_class_init(ObjectClass *klass, void *data)

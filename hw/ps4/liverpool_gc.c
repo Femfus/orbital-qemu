@@ -23,6 +23,7 @@
 #include "hw/pci/msi.h"
 #include "hw/pci/pci.h"
 #include "ui/orbital.h"
+#include "qemu/error-report.h"
 
 #include "liverpool_gc_mmio.h"
 #include "liverpool/lvp_dce.h"
@@ -705,8 +706,15 @@ static void liverpool_gc_realize(PCIDevice *dev, Error **errp)
     // Threads
     qemu_thread_create(&s->dce.thread, "lvp-dce",
         liverpool_gc_dce_thread, &s->dce, QEMU_THREAD_JOINABLE);
-    qemu_thread_create(&s->gfx.cp_thread, "lvp-gfx-cp",
-        liverpool_gc_gfx_cp_thread, &s->gfx, QEMU_THREAD_JOINABLE);
+    /* The GFX command processor renders through the Vulkan device owned by
+     * the Orbital display, so it cannot run under other displays. */
+    if (s->gfx.vk) {
+        qemu_thread_create(&s->gfx.cp_thread, "lvp-gfx-cp",
+            liverpool_gc_gfx_cp_thread, &s->gfx, QEMU_THREAD_JOINABLE);
+    } else {
+        warn_report("liverpool-gc: no Vulkan device (not using -display orbital), "
+                    "GPU command processing is disabled");
+    }
 }
 
 static void liverpool_gc_exit(PCIDevice *dev)

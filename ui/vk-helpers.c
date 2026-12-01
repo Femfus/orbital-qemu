@@ -206,8 +206,9 @@ void vk_init_instance(VulkanState* s, uint32_t extCount, const char **extNames)
 
     // Set Vulkan instance layers and extensions
     const char* instanceLayerNames[] = {
-        "VK_LAYER_LUNARG_standard_validation",
+        "VK_LAYER_KHRONOS_validation",
     };
+    bool validation = false;
 
     applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
     applicationInfo.pNext = NULL;
@@ -217,15 +218,24 @@ void vk_init_instance(VulkanState* s, uint32_t extCount, const char **extNames)
     applicationInfo.engineVersion = 1;
     applicationInfo.apiVersion = VK_API_VERSION_1_0;
 
-    // Determine the actual number of layers/extensions
+    // Validation is a debugging aid: use it when the layer is installed
+    // (e.g. with the Vulkan SDK), otherwise run without it.
     if (VK_DEBUG) {
+        validation = check_validation_layers(countof(instanceLayerNames), instanceLayerNames);
+        if (!validation) {
+            warn_report("Vulkan validation layer %s is not installed, "
+                        "running without validation", instanceLayerNames[0]);
+        }
+    }
+
+    // Determine the actual number of layers/extensions
+    if (validation) {
         enabledLayerCount = countof(instanceLayerNames);
         enabledExtensionCount = extCount;
     } else {
         enabledLayerCount = 0;
         enabledExtensionCount = extCount - 2; // HACK: Last extension is debug-related
     }
-    assert(check_validation_layers(enabledLayerCount, instanceLayerNames));
 
     instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
     instanceInfo.pNext = NULL;
@@ -243,7 +253,7 @@ void vk_init_instance(VulkanState* s, uint32_t extCount, const char **extNames)
     }
 
     // Setup debugging
-    if (VK_DEBUG) {
+    if (validation) {
         setup_debug_messages(s);
     }
 }
