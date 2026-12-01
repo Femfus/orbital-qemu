@@ -86,6 +86,7 @@ void orbital_update_cpu_procs(int cpuid, struct orbital_procs_cpu_data *data);
 void orbital_update_cpu_procs_list_clear(void);
 void orbital_update_cpu_procs_list_add_proc(struct orbital_proc_data *p);
 void orbital_update_cpu_procs_list_add_proc_thread(int owner_pid, struct thread *td);
+void orbital_update_cpu_procs_list_done(void);
 bool orbital_should_update_procs(void);
 void orbital_update_main(void *vkImage);
 

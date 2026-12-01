@@ -28,6 +28,7 @@
 #include "aeolia_xhci.h"
 #include "aeolia/aeolia_msi.h"
 #include "qapi/error.h"
+#include "monitor/qdev.h"
 
 #include "ui/orbital.h"
 
@@ -1734,7 +1735,7 @@ static int xhci_fire_ctl_transfer(XHCIState *xhci, XHCITransfer *xfer)
         xfer->complete = true;
         xfer->status = CC_SUCCESS;
         xhci_xfer_report(xfer);
-        return;
+        return 0;
     }
 
     /* do some sanity checks */
@@ -3722,7 +3723,7 @@ static void aeolia_xhci_realize(PCIDevice *dev, Error **errp)
     dev->config[PCI_INTERRUPT_PIN] = 0x00;
     pci_add_capability(dev, PCI_CAP_ID_MSI, 0, PCI_CAP_SIZEOF, errp);
 
-    qdev_set_id(dev, "aeolia_xhci_root");
+    qdev_set_id(DEVICE(dev), "aeolia_xhci_root");
     PCIBus* bus = pci_device_root_bus(dev);
     for (i = 0; i < 3; i++) {
         object_initialize(&s->xhci[i], sizeof(XHCIState), TYPE_AEOLIA_XHCI_NODE);

@@ -24,16 +24,6 @@
 
 #include "qemu-common.h"
 
-#ifdef NEED_CPU_H
-#include "cpu.h"
-
-struct hax_sw_breakpoint {
-    target_ulong pc;
-    target_ulong saved_insn;
-    int use_count;
-    QTAILQ_ENTRY(hax_sw_breakpoint) entry;
-};
-
 int hax_sync_vcpus(void);
 int hax_init_vcpu(CPUState *cpu);
 int hax_smp_cpu_exec(CPUState *cpu);
@@ -43,6 +33,16 @@ void hax_cpu_synchronize_state(CPUState *cpu);
 void hax_cpu_synchronize_post_reset(CPUState *cpu);
 void hax_cpu_synchronize_post_init(CPUState *cpu);
 void hax_cpu_synchronize_pre_loadvm(CPUState *cpu);
+
+#ifdef NEED_CPU_H
+#include "cpu.h"
+
+struct hax_sw_breakpoint {
+    target_ulong pc;
+    target_ulong saved_insn;
+    int use_count;
+    QTAILQ_ENTRY(hax_sw_breakpoint) entry;
+};
 
 int hax_update_guest_debug(CPUState *cpu);
 int hax_insert_breakpoint(CPUState *cpu, target_ulong addr,

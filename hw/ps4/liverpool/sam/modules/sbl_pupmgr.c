@@ -115,9 +115,9 @@ uint32_t sbl_pupmgr_decrypt_header(samu_state_t *s,
     pup_header = samu_map(s, query->pup_header_addr, &pup_header_mapsize, true);
     bls_header = samu_map(s, query->bls_header_addr, &bls_header_mapsize, false);
 
-    pup_header_ex = &pup_header[1];
-    liverpool_gc_samu_fakedecrypt(pup_header_ex,
-        pup_header_ex, pup_header->unk_0C_size - sizeof(pup_header_t));
+    pup_header_ex = (pup_header_ex_t *)&pup_header[1];
+    liverpool_gc_samu_fakedecrypt((uint8_t *)pup_header_ex,
+        (const uint8_t *)pup_header_ex, pup_header->unk_0C_size - sizeof(pup_header_t));
 
     samu_unmap(s, pup_header, pup_header_mapsize, true,
         pup_header_mapsize);

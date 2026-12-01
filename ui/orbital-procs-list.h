@@ -52,6 +52,8 @@ void orbital_procs_list_add_proc_thread(struct orbital_procs_list_t *procs_list,
 
 void orbital_procs_list_clear(struct orbital_procs_list_t *procs_list);
 
+void orbital_procs_list_done(struct orbital_procs_list_t *procs_list);
+
 void orbital_procs_list_draw(struct orbital_procs_list_t *procs_list, const char *title, bool* p_open);
 
 #ifdef __cplusplus
